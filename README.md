@@ -230,3 +230,67 @@ Stop a server with **Ctrl + C** in its terminal.
 | Seat map does not update live | Check `VITE_SOCKET_URL=http://localhost:5000` in `client/.env` and that the backend is running |
 | Demo bookings look old / empty | Seed dates are relative to the day you ran it – run `npm run db:init` again to refresh |
 | `mysql ... < schema.sql` fails in PowerShell | PowerShell does not support `<`; use `npm run db:init`, or run the command in Git Bash / CMD |
+
+## 11. Deploy online (Vercel + Railway)
+
+The frontend goes on **Vercel**. The backend and MySQL go on **Railway**: Socket.IO and the every-minute booking job need a server that is always running, which Vercel Functions are not.
+
+### Step 1 – MySQL (Railway)
+
+1. On https://railway.com create a project → **+ New** → **Database** → **MySQL**. Keep the service name `MySQL`.
+2. In the MySQL service open **Settings → Networking** and add **Public Access**. This is needed only for Step 2.
+
+### Step 2 – Create the tables
+
+Copy the host, port and password from `MYSQL_PUBLIC_URL` in the MySQL service's **Variables** tab (`mysql://root:PASSWORD@HOST:PORT/railway`). Then, in PowerShell:
+
+```powershell
+cd server
+$env:DB_HOST="HOST"; $env:DB_PORT="PORT"; $env:DB_USER="root"; $env:DB_PASSWORD="PASSWORD"; $env:DB_NAME="railway"
+npm run db:init
+```
+
+> ⚠️ This **drops and recreates all tables** in the database it connects to. Without the `$env:` line it uses `server/.env`, i.e. your local database. Run it once, close that terminal, then remove Public Access.
+
+### Step 3 – Backend (Railway)
+
+1. In the same project: **+ New** → **GitHub Repo** → this repo. Set **Settings → Root Directory** to `/server`.
+2. Add these **Variables**:
+
+| Name | Value |
+|---|---|
+| DB_HOST | `${{MySQL.MYSQLHOST}}` |
+| DB_PORT | `${{MySQL.MYSQLPORT}}` |
+| DB_USER | `${{MySQL.MYSQLUSER}}` |
+| DB_PASSWORD | `${{MySQL.MYSQLPASSWORD}}` |
+| DB_NAME | `${{MySQL.MYSQLDATABASE}}` |
+| JWT_SECRET | output of `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"` |
+| CLIENT_URL | `https://<your-vercel-domain>` (exact address, **no `/` at the end**) |
+| APP_TZ | `Asia/Dhaka` |
+
+   Do not set `PORT`; Railway provides it.
+
+3. **Settings → Networking** → generate a public domain. `https://<railway-domain>/api/health` must return `"status":"ok"`, and `/api/spaces` must list the spaces.
+
+### Step 4 – Frontend (Vercel)
+
+1. **Settings → Build and Deployment → Root Directory** = `client`.
+2. **Settings → Environment Variables**:
+   - `VITE_API_URL` = `https://<railway-domain>/api`
+   - `VITE_SOCKET_URL` = `https://<railway-domain>`
+3. **Redeploy.** Vite puts these values into the bundle at build time, so changing them has no effect until the next deployment.
+4. If visitors are asked to log in to Vercel, turn off **Settings → Deployment Protection → Vercel Authentication**.
+
+`client/vercel.json` sends every route to `index.html`, so refreshing `/login` or `/spaces/1` does not give a 404.
+
+### Step 5 – Change the demo passwords
+
+The demo accounts and `password123` are public in this repo. Log in as `admin@studyhub.com` and change the password on the Profile page before sharing the link; do the same for the provider accounts.
+
+### If it does not work
+
+| Problem | Fix |
+|---|---|
+| "Cannot reach the server" | `VITE_API_URL` is missing or wrong, or you did not redeploy after setting it. A CORS error in the console means `CLIENT_URL` does not match the site address |
+| "Something went wrong on the server" | Check the Railway logs. `ECONNREFUSED` / `ENOTFOUND` = wrong `DB_*`; `Table ... doesn't exist` = Step 2 was not run; `secretOrPrivateKey must have a value` = no `JWT_SECRET` |
+| 404 on the home page | Root Directory on Vercel is not `client` |
