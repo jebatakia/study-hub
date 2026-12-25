@@ -264,6 +264,7 @@ npm run db:init
 | DB_USER | `${{MySQL.MYSQLUSER}}` |
 | DB_PASSWORD | `${{MySQL.MYSQLPASSWORD}}` |
 | DB_NAME | `${{MySQL.MYSQLDATABASE}}` |
+| DB_ALLOW_PUBLIC_KEY_RETRIEVAL | `true` (private network only) |
 | JWT_SECRET | output of `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"` |
 | CLIENT_URL | `https://<your-vercel-domain>` (exact address, **no `/` at the end**) |
 | APP_TZ | `Asia/Dhaka` |

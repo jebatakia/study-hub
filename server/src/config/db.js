@@ -9,6 +9,8 @@ const pool = mysql.createPool({
   waitForConnections: true,
   connectionLimit: 10,
   dateStrings: true, // DATE/TIME/DATETIME come back as strings (no timezone shifts)
+  // Needed for MySQL 8+ password login without TLS; enable only on a private network.
+  allowPublicKeyRetrieval: process.env.DB_ALLOW_PUBLIC_KEY_RETRIEVAL === 'true',
 });
 
 /** '+06:00' for the app time zone (process.env.TZ is set in server.js before this file loads) */
